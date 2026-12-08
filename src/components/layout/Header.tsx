@@ -396,6 +396,7 @@ function SearchOverlay({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (query.trim().length < 2) {
       setResults([])
+      setLoading(false)
       return
     }
     let active = true
