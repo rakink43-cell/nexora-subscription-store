@@ -10,27 +10,29 @@ import { Spinner } from './components/ui'
 import { trackEvent } from './lib/api'
 
 import HomePage from './pages/HomePage'
-import ProductsPage from './pages/ProductsPage'
-import ProductDetailPage from './pages/ProductDetailPage'
-import CartPage from './pages/CartPage'
-import CheckoutPage from './pages/CheckoutPage'
-import OrderPage from './pages/OrderPage'
-import TrackOrderPage from './pages/TrackOrderPage'
-import LoginPage from './pages/LoginPage'
-import RegisterPage from './pages/RegisterPage'
-import DashboardLayout from './pages/dashboard/DashboardLayout'
-import DashboardHome from './pages/dashboard/DashboardHome'
-import MyOrdersPage from './pages/dashboard/MyOrdersPage'
-import OrderDetailPage from './pages/dashboard/OrderDetailPage'
-import ProfilePage from './pages/dashboard/ProfilePage'
-import SupportPage from './pages/dashboard/SupportPage'
-import AboutPage from './pages/AboutPage'
-import ContactPage from './pages/ContactPage'
-import FaqPage from './pages/FaqPage'
-import OffersPage from './pages/OffersPage'
-import GamesPage from './pages/GamesPage'
-import LegalPage from './pages/LegalPage'
-import NotFoundPage from './pages/NotFoundPage'
+
+/* Route-level bundles keep non-home pages out of the first storefront download. */
+const ProductsPage = lazy(() => import('./pages/ProductsPage'))
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'))
+const CartPage = lazy(() => import('./pages/CartPage'))
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage'))
+const OrderPage = lazy(() => import('./pages/OrderPage'))
+const TrackOrderPage = lazy(() => import('./pages/TrackOrderPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const RegisterPage = lazy(() => import('./pages/RegisterPage'))
+const DashboardLayout = lazy(() => import('./pages/dashboard/DashboardLayout'))
+const DashboardHome = lazy(() => import('./pages/dashboard/DashboardHome'))
+const MyOrdersPage = lazy(() => import('./pages/dashboard/MyOrdersPage'))
+const OrderDetailPage = lazy(() => import('./pages/dashboard/OrderDetailPage'))
+const ProfilePage = lazy(() => import('./pages/dashboard/ProfilePage'))
+const SupportPage = lazy(() => import('./pages/dashboard/SupportPage'))
+const AboutPage = lazy(() => import('./pages/AboutPage'))
+const ContactPage = lazy(() => import('./pages/ContactPage'))
+const FaqPage = lazy(() => import('./pages/FaqPage'))
+const OffersPage = lazy(() => import('./pages/OffersPage'))
+const GamesPage = lazy(() => import('./pages/GamesPage'))
+const LegalPage = lazy(() => import('./pages/LegalPage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 /* Admin bundle is code-split so storefront visitors never download it. */
 const AdminLoginPage = lazy(() => import('./pages/admin/AdminLoginPage'))
@@ -97,37 +99,37 @@ export default function App() {
                 <Route path="admin/setup" element={<Suspense fallback={<PageFallback />}><AdminSetupPage /></Suspense>} />
                 <Route element={<Layout />}>
                   <Route index element={<HomePage />} />
-                  <Route path="products" element={<ProductsPage />} />
-                  <Route path="category/:slug" element={<ProductsPage />} />
-                  <Route path="offers" element={<OffersPage />} />
-                  <Route path="games" element={<GamesPage />} />
-                  <Route path="product/:slug" element={<ProductDetailPage />} />
-                  <Route path="cart" element={<CartPage />} />
-                  <Route path="checkout" element={<CheckoutPage />} />
-                  <Route path="order/:orderNumber" element={<OrderPage />} />
-                  <Route path="track" element={<TrackOrderPage />} />
-                  <Route path="login" element={<LoginPage />} />
-                  <Route path="register" element={<RegisterPage />} />
-                  <Route path="about" element={<AboutPage />} />
-                  <Route path="contact" element={<ContactPage />} />
-                  <Route path="faq" element={<FaqPage />} />
-                  <Route path="privacy" element={<LegalPage kind="privacy" />} />
-                  <Route path="terms" element={<LegalPage kind="terms" />} />
-                  <Route path="refund" element={<LegalPage kind="refund" />} />
+                  <Route path="products" element={<Suspense fallback={<PageFallback />}><ProductsPage /></Suspense>} />
+                  <Route path="category/:slug" element={<Suspense fallback={<PageFallback />}><ProductsPage /></Suspense>} />
+                  <Route path="offers" element={<Suspense fallback={<PageFallback />}><OffersPage /></Suspense>} />
+                  <Route path="games" element={<Suspense fallback={<PageFallback />}><GamesPage /></Suspense>} />
+                  <Route path="product/:slug" element={<Suspense fallback={<PageFallback />}><ProductDetailPage /></Suspense>} />
+                  <Route path="cart" element={<Suspense fallback={<PageFallback />}><CartPage /></Suspense>} />
+                  <Route path="checkout" element={<Suspense fallback={<PageFallback />}><CheckoutPage /></Suspense>} />
+                  <Route path="order/:orderNumber" element={<Suspense fallback={<PageFallback />}><OrderPage /></Suspense>} />
+                  <Route path="track" element={<Suspense fallback={<PageFallback />}><TrackOrderPage /></Suspense>} />
+                  <Route path="login" element={<Suspense fallback={<PageFallback />}><LoginPage /></Suspense>} />
+                  <Route path="register" element={<Suspense fallback={<PageFallback />}><RegisterPage /></Suspense>} />
+                  <Route path="about" element={<Suspense fallback={<PageFallback />}><AboutPage /></Suspense>} />
+                  <Route path="contact" element={<Suspense fallback={<PageFallback />}><ContactPage /></Suspense>} />
+                  <Route path="faq" element={<Suspense fallback={<PageFallback />}><FaqPage /></Suspense>} />
+                  <Route path="privacy" element={<Suspense fallback={<PageFallback />}><LegalPage kind="privacy" /></Suspense>} />
+                  <Route path="terms" element={<Suspense fallback={<PageFallback />}><LegalPage kind="terms" /></Suspense>} />
+                  <Route path="refund" element={<Suspense fallback={<PageFallback />}><LegalPage kind="refund" /></Suspense>} />
 
                   <Route
                     path="dashboard"
                     element={
                       <ProtectedRoute>
-                        <DashboardLayout />
+                        <Suspense fallback={<PageFallback />}><DashboardLayout /></Suspense>
                       </ProtectedRoute>
                     }
                   >
-                    <Route index element={<DashboardHome />} />
-                    <Route path="orders" element={<MyOrdersPage />} />
-                    <Route path="orders/:orderNumber" element={<OrderDetailPage />} />
-                    <Route path="profile" element={<ProfilePage />} />
-                    <Route path="support" element={<SupportPage />} />
+                    <Route index element={<Suspense fallback={<PageFallback />}><DashboardHome /></Suspense>} />
+                    <Route path="orders" element={<Suspense fallback={<PageFallback />}><MyOrdersPage /></Suspense>} />
+                    <Route path="orders/:orderNumber" element={<Suspense fallback={<PageFallback />}><OrderDetailPage /></Suspense>} />
+                    <Route path="profile" element={<Suspense fallback={<PageFallback />}><ProfilePage /></Suspense>} />
+                    <Route path="support" element={<Suspense fallback={<PageFallback />}><SupportPage /></Suspense>} />
                   </Route>
 
                   <Route
@@ -246,7 +248,7 @@ export default function App() {
                     />
                   </Route>
 
-                  <Route path="*" element={<NotFoundPage />} />
+                  <Route path="*" element={<Suspense fallback={<PageFallback />}><NotFoundPage /></Suspense>} />
                 </Route>
               </Routes>
             </CartProvider>
