@@ -720,11 +720,12 @@ export const demoAdmin = {
     }
   },
 
-  async orders(filters: { search?: string; status?: string } = {}) {
+  async orders(filters: { search?: string; status?: string; limit?: number } = {}) {
     await wait(200)
     requireAdmin()
     let rows = [...state.orders]
-    if (filters.status && filters.status !== 'all') rows = rows.filter((o) => o.status === filters.status)
+    if (filters.status === 'action_required') rows = rows.filter((o) => o.status === 'payment_submitted' || o.status === 'pending_payment')
+    else if (filters.status && filters.status !== 'all') rows = rows.filter((o) => o.status === filters.status)
     if (filters.search) {
       const q = filters.search.toLowerCase()
       rows = rows.filter(
@@ -735,7 +736,7 @@ export const demoAdmin = {
           o.customer_phone.includes(q),
       )
     }
-    return rows.map((o) => ({
+    return rows.slice(0, filters.limit == null ? rows.length : Math.max(1, Math.min(300, Math.floor(filters.limit)))).map((o) => ({
       ...o,
       order_items: state.orderItems.filter((i) => i.order_id === o.id),
       payments: state.payments.filter((p) => p.order_id === o.id),
