@@ -81,7 +81,7 @@ export async function initDataSource(): Promise<DataSource> {
 
 // Start the schema probe as soon as this module loads, without blocking the UI.
 // Every data operation waits for this single shared promise before choosing a backend.
-const dataSourceReady = initDataSource()
+export const dataSourceReady = initDataSource()
 
 /**
  * Reads may safely fall back to demo data; writes may not.
