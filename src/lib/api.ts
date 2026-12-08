@@ -85,6 +85,7 @@ export const dataSourceReady = initDataSource()
 
 type ProductResult = Awaited<ReturnType<typeof demo.catalogue.products>>
 const PRODUCT_CACHE_TTL_MS = 10_000
+const PRODUCT_CACHE_MAX_ENTRIES = 30
 const productResultCache = new Map<string, { expiresAt: number; value: ProductResult }>()
 const productRequests = new Map<string, Promise<ProductResult>>()
 let productCacheVersion = 0
@@ -95,10 +96,38 @@ function invalidateProductCache() {
   productRequests.clear()
 }
 
+function productQueryKey(query: Parameters<typeof demo.catalogue.products>[0]) {
+  // ProductQuery is a flat set of primitive filters; sorting keeps equivalent
+  // queries in the same cache slot regardless of object property order.
+  return JSON.stringify(Object.entries(query ?? {}).sort(([a], [b]) => a.localeCompare(b)))
+}
+
+function storeProductResult(key: string, value: ProductResult) {
+  const now = Date.now()
+  for (const [entryKey, entry] of productResultCache) {
+    if (entry.expiresAt <= now) productResultCache.delete(entryKey)
+  }
+
+  // Refresh insertion order and cap memory use for long browsing sessions.
+  productResultCache.delete(key)
+  productResultCache.set(key, { value, expiresAt: now + PRODUCT_CACHE_TTL_MS })
+  while (productResultCache.size > PRODUCT_CACHE_MAX_ENTRIES) {
+    const oldestKey = productResultCache.keys().next().value
+    if (oldestKey === undefined) break
+    productResultCache.delete(oldestKey)
+  }
+}
+
 async function cachedProducts(query: Parameters<typeof demo.catalogue.products>[0]): Promise<ProductResult> {
-  const key = JSON.stringify(query)
+  const key = productQueryKey(query)
   const cached = productResultCache.get(key)
-  if (cached && cached.expiresAt > Date.now()) return cached.value
+  if (cached && cached.expiresAt > Date.now()) {
+    // Keep frequently used entries recent in the bounded cache.
+    productResultCache.delete(key)
+    productResultCache.set(key, cached)
+    return cached.value
+  }
+  if (cached) productResultCache.delete(key)
 
   const pending = productRequests.get(key)
   if (pending) return pending
@@ -112,7 +141,7 @@ async function cachedProducts(query: Parameters<typeof demo.catalogue.products>[
   try {
     const result = await request
     if (requestVersion === productCacheVersion) {
-      productResultCache.set(key, { value: result, expiresAt: Date.now() + PRODUCT_CACHE_TTL_MS })
+      storeProductResult(key, result)
     }
     return result
   } finally {
