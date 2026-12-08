@@ -61,7 +61,7 @@ export function Hero() {
             <div className="nx-character-aura" />
             <div className="nx-character-spark nx-spark-one">✦</div>
             <div className="nx-character-spark nx-spark-two">✧</div>
-            <img className="nx-reference-character" src="/mascot/nexora-arcade-mascot.svg" alt="" />
+            <img className="nx-reference-character" src="/mascot/nexora-arcade-mascot.svg" alt="" fetchPriority="high" decoding="async" />
           </div>
         </div>
 
