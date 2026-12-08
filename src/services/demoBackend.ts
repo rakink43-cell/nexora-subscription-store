@@ -289,6 +289,7 @@ export const demoCatalogue = {
     featuredOnly?: boolean
     page?: number
     perPage?: number
+    includeTotal?: boolean
   }): Promise<{ rows: Product[]; total: number; page: number; perPage: number }> {
     await wait(120)
     const page = query.page ?? 1
