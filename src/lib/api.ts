@@ -83,6 +83,43 @@ export async function initDataSource(): Promise<DataSource> {
 // Every data operation waits for this single shared promise before choosing a backend.
 export const dataSourceReady = initDataSource()
 
+type ProductResult = Awaited<ReturnType<typeof demo.catalogue.products>>
+const PRODUCT_CACHE_TTL_MS = 10_000
+const productResultCache = new Map<string, { expiresAt: number; value: ProductResult }>()
+const productRequests = new Map<string, Promise<ProductResult>>()
+let productCacheVersion = 0
+
+function invalidateProductCache() {
+  productCacheVersion += 1
+  productResultCache.clear()
+  productRequests.clear()
+}
+
+async function cachedProducts(query: Parameters<typeof demo.catalogue.products>[0]): Promise<ProductResult> {
+  const key = JSON.stringify(query)
+  const cached = productResultCache.get(key)
+  if (cached && cached.expiresAt > Date.now()) return cached.value
+
+  const pending = productRequests.get(key)
+  if (pending) return pending
+
+  const requestVersion = productCacheVersion
+  const request = (async () => {
+    await dataSourceReady
+    return readBackend().catalogue.products(query)
+  })()
+  productRequests.set(key, request)
+  try {
+    const result = await request
+    if (requestVersion === productCacheVersion) {
+      productResultCache.set(key, { value: result, expiresAt: Date.now() + PRODUCT_CACHE_TTL_MS })
+    }
+    return result
+  } finally {
+    if (productRequests.get(key) === request) productRequests.delete(key)
+  }
+}
+
 /**
  * Reads may safely fall back to demo data; writes may not.
  *
@@ -113,10 +150,7 @@ export const api = {
   catalogue: {
     settings: async () => { await dataSourceReady; return readBackend().catalogue.settings() },
     categories: async () => { await dataSourceReady; return readBackend().catalogue.categories() },
-    products: async (q: Parameters<typeof demo.catalogue.products>[0]) => {
-      await dataSourceReady
-      return readBackend().catalogue.products(q)
-    },
+    products: async (q: Parameters<typeof demo.catalogue.products>[0]) => cachedProducts(q),
     productBySlug: async (slug: string) => { await dataSourceReady; return readBackend().catalogue.productBySlug(slug) },
     related: async (p: Parameters<typeof demo.catalogue.related>[0], limit?: number) => {
       await dataSourceReady
@@ -180,7 +214,11 @@ export const api = {
       return async (...args: unknown[]) => {
         await dataSourceReady
         const method = (writeBackend().admin as unknown as Record<string, unknown>)[prop]
-        return (method as (...values: unknown[]) => unknown)(...args)
+        const result = await (method as (...values: unknown[]) => unknown)(...args)
+        if (['saveProduct', 'deleteProduct', 'saveCategory', 'deleteCategory'].includes(prop)) {
+          invalidateProductCache()
+        }
+        return result
       }
     },
   }),
