@@ -29,6 +29,47 @@ const sb = () => {
   return supabase
 }
 
+const bundledArtworkSlugs = new Set([
+  'netflix-premium-4k',
+  'netflix-premium-4k-3-months',
+  'amazon-prime-video',
+  'disney-plus-premium',
+  'hoichoi-premium',
+  'zee5-premium',
+  'chorki-premium',
+  'chatgpt-plus',
+  'chatgpt-plus-3-months',
+  'claude-pro',
+  'google-gemini-advanced',
+  'perplexity-pro',
+  'midjourney-standard',
+  'elevenlabs-creator',
+  'coursera-plus',
+  'udemy-premium-bundle',
+  'skillshare-premium',
+  'duolingo-super',
+  'linkedin-learning',
+  'microsoft-365-family',
+  'canva-pro',
+  'adobe-creative-cloud',
+  'notion-plus',
+  'grammarly-premium',
+  'google-workspace-business',
+  'spotify-premium-individual',
+  'youtube-premium',
+  'playstation-plus-essential',
+  'xbox-game-pass-ultimate',
+  'netflix-spotify-combo',
+  'figma-professional',
+  'envato-elements',
+  'freepik-premium'
+])
+
+function withBundledProductArtwork<T extends { slug: string; image_url: string | null }>(product: T): T {
+  if (product.image_url?.trim() || !bundledArtworkSlugs.has(product.slug)) return product
+  return { ...product, image_url: `/products/${product.slug}.svg` }
+}
+
 // Always send production auth emails back to the deployed storefront.
 // Local Vite development keeps its own origin for local testing.
 const authRedirectBase = () =>
@@ -249,7 +290,7 @@ export const catalogue = {
     const { data, error, count } = await builder.range(from, to)
     if (error) fail(error)
     return {
-      rows: (data ?? []) as unknown as Product[],
+      rows: ((data ?? []) as unknown as Product[]).map(withBundledProductArtwork),
       total: count ?? 0,
       page,
       perPage,
@@ -263,7 +304,7 @@ export const catalogue = {
       .eq('slug', slug)
       .maybeSingle()
     if (error) fail(error)
-    return (data as unknown as Product) ?? null
+    return data ? withBundledProductArtwork(data as unknown as Product) : null
   },
 
   async related(product: Product, limit = 4): Promise<Product[]> {
@@ -276,7 +317,7 @@ export const catalogue = {
     if (product.category_id) builder = builder.eq('category_id', product.category_id)
     const { data, error } = await builder
     if (error) return []
-    return (data ?? []) as unknown as Product[]
+    return ((data ?? []) as unknown as Product[]).map(withBundledProductArtwork)
   },
 
   async paymentMethods(): Promise<PaymentMethodConfig[]> {
@@ -669,9 +710,10 @@ export const admin = {
 
   /* ---- products ---- */
   async allProducts(): Promise<Product[]> {
-    return unwrap(
+    const rows = await unwrap(
       sb().from('products').select('*').order('sort_order', { ascending: true }),
-    ) as Promise<Product[]>
+    ) as Product[]
+    return rows.map(withBundledProductArtwork)
   },
 
   async saveProduct(input: Partial<Product> & { name: string; slug: string }) {
