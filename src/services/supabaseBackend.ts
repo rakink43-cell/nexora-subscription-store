@@ -556,16 +556,17 @@ export const admin = {
     return data as DashboardStats
   },
 
-  async orders(filters: { search?: string; status?: string } = {}) {
+  async orders(filters: { search?: string; status?: string; limit?: number } = {}) {
     let builder = sb().from('orders').select('*, order_items(*), payments(*)').order('created_at', { ascending: false })
-    if (filters.status && filters.status !== 'all') builder = builder.eq('status', filters.status)
+    if (filters.status === 'action_required') builder = builder.in('status', ['payment_submitted', 'pending_payment'])
+    else if (filters.status && filters.status !== 'all') builder = builder.eq('status', filters.status)
     if (filters.search?.trim()) {
       const q = filters.search.trim().replace(/[%,()]/g, ' ')
       builder = builder.or(
         `order_number.ilike.%${q}%,customer_name.ilike.%${q}%,customer_email.ilike.%${q}%,customer_phone.ilike.%${q}%`,
       )
     }
-    const { data, error } = await builder.limit(300)
+    const { data, error } = await builder.limit(Math.max(1, Math.min(300, Math.floor(filters.limit ?? 300))))
     if (error) fail(error)
     return (data ?? []) as unknown as Order[]
   },
