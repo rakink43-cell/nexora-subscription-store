@@ -156,6 +156,13 @@ export const auth = {
 // This avoids a second round-trip for every categorySlug product query.
 let activeCategoriesCache: Category[] | null = null
 let activeCategoriesRequest: Promise<Category[]> | null = null
+let categoriesCacheVersion = 0
+
+function invalidateCategoriesCache() {
+  categoriesCacheVersion += 1
+  activeCategoriesCache = null
+  activeCategoriesRequest = null
+}
 
 const PRODUCT_COLUMNS =
   'id,category_id,name,slug,brand,short_description,description,image_url,gallery,duration,original_price,discounted_price,new_user_offer_enabled,delivery_info,delivery_time,availability,is_featured,is_active,badge,rating,rating_count,sales_count,sort_order,created_at,updated_at'
@@ -164,13 +171,18 @@ export const catalogue = {
   async categories(): Promise<Category[]> {
     if (activeCategoriesCache) return activeCategoriesCache
     if (!activeCategoriesRequest) {
-      activeCategoriesRequest = (async () => {
+      const requestVersion = categoriesCacheVersion
+      const request = (async () => {
         const rows = await unwrap(
           sb().from('categories').select('*').eq('is_active', true).order('sort_order'),
         ) as Category[]
-        activeCategoriesCache = rows
+        if (requestVersion === categoriesCacheVersion) activeCategoriesCache = rows
         return rows
-      })().finally(() => { activeCategoriesRequest = null })
+      })()
+      activeCategoriesRequest = request
+      void request.finally(() => {
+        if (activeCategoriesRequest === request) activeCategoriesRequest = null
+      }).catch(() => undefined)
     }
     return activeCategoriesRequest
   },
@@ -732,15 +744,18 @@ export const admin = {
     if (input.id) {
       const { error } = await sb().from('categories').update(payload).eq('id', input.id)
       if (error) fail(error)
+      invalidateCategoriesCache()
       return
     }
     const { error } = await sb().from('categories').insert(payload)
     if (error) fail(error)
+    invalidateCategoriesCache()
   },
 
   async deleteCategory(id: string) {
     const { error } = await sb().from('categories').delete().eq('id', id)
     if (error) fail(error, 'Could not delete this category.')
+    invalidateCategoriesCache()
   },
 
   /* ---- coupons ---- */
