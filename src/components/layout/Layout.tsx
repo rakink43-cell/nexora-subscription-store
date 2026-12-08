@@ -5,7 +5,7 @@ import { Header } from './Header'
 import { Footer } from './Footer'
 import { useStore } from '../../context/SettingsContext'
 import { contactLink } from '../../lib/utils'
-import { getDataSource } from '../../lib/api'
+import { dataSourceReady, getDataSource, isDemoMode } from '../../lib/api'
 
 export function Layout() {
   const { pathname } = useLocation()
@@ -46,9 +46,19 @@ function DemoBanner() {
   const [dismissed, setDismissed] = useState(
     () => sessionStorage.getItem('nexora.demoBanner') === 'hidden',
   )
-  const source = getDataSource()
+  const [source, setSource] = useState<'demo' | 'setup' | 'live' | null>(
+    () => isDemoMode ? 'demo' : null,
+  )
 
-  if (source === 'live' || dismissed) return null
+  useEffect(() => {
+    let active = true
+    void dataSourceReady.then(() => {
+      if (active) setSource(getDataSource())
+    })
+    return () => { active = false }
+  }, [])
+
+  if (source === null || source === 'live' || dismissed) return null
 
   const isSetup = source === 'setup'
 
