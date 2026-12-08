@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { cn, brandGradient } from '../../lib/utils'
 
 /**
@@ -22,8 +23,13 @@ export function ProductMedia({
   rounded?: string
 }) {
   const monogram = getMonogram(name, brand)
+  const [imageFailed, setImageFailed] = useState(false)
 
-  if (imageUrl) {
+  useEffect(() => {
+    setImageFailed(false)
+  }, [imageUrl])
+
+  if (imageUrl && !imageFailed) {
     return (
       <div className={cn('relative overflow-hidden bg-[#0A0F1A]', rounded, className)}>
         <img
@@ -31,6 +37,7 @@ export function ProductMedia({
           alt={name}
           loading="lazy"
           decoding="async"
+          onError={() => setImageFailed(true)}
           className="h-full w-full object-cover"
         />
       </div>
