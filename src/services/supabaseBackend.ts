@@ -196,15 +196,17 @@ export const catalogue = {
     featuredOnly?: boolean
     page?: number
     perPage?: number
+    includeTotal?: boolean
   }) {
     const page = query.page ?? 1
     const perPage = query.perPage ?? 12
     const from = (page - 1) * perPage
     const to = from + perPage - 1
 
+    const selectOptions = query.includeTotal === false ? undefined : { count: 'exact' as const }
     let builder = sb()
       .from('public_products')
-      .select(PRODUCT_COLUMNS, { count: 'exact' })
+      .select(PRODUCT_COLUMNS, selectOptions)
       .eq('is_active', true)
 
     if (query.categoryId) builder = builder.eq('category_id', query.categoryId)
