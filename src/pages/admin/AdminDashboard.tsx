@@ -23,16 +23,22 @@ import type { DashboardStats, Order } from '../../types'
 export default function AdminDashboard() {
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
+  const [needsAction, setNeedsAction] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
-    Promise.all([api.admin.stats(), api.admin.orders({ status: 'all' })])
-      .then(([s, o]) => {
+    Promise.all([
+      api.admin.stats(),
+      api.admin.orders({ status: 'all', limit: 8 }),
+      api.admin.orders({ status: 'action_required', limit: 5 }),
+    ])
+      .then(([s, o, pending]) => {
         if (!active) return
         setStats(s)
         setOrders(o)
+        setNeedsAction(pending)
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : 'Could not load dashboard data.')
@@ -44,10 +50,6 @@ export default function AdminDashboard() {
       active = false
     }
   }, [])
-
-  const needsAction = orders.filter(
-    (o) => o.status === 'payment_submitted' || o.status === 'pending_payment',
-  )
 
   return (
     <div>
@@ -159,7 +161,7 @@ export default function AdminDashboard() {
 
         <AdminCard
           title="Needs action"
-          description="Orders waiting on payment or verification"
+          description="Latest orders waiting on payment or verification"
           action={
             <Link to="/admin/orders" className="text-[11.5px] font-semibold text-[#6EC1FF] hover:text-white">
               All orders
