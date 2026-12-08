@@ -152,14 +152,27 @@ export const auth = {
 }
 
 /* ------------------------------- catalogue ------------------------------- */
+// Reuse the category request shared by the homepage and category product rails.
+// This avoids a second round-trip for every categorySlug product query.
+let activeCategoriesCache: Category[] | null = null
+let activeCategoriesRequest: Promise<Category[]> | null = null
+
 const PRODUCT_COLUMNS =
   'id,category_id,name,slug,brand,short_description,description,image_url,gallery,duration,original_price,discounted_price,new_user_offer_enabled,delivery_info,delivery_time,availability,is_featured,is_active,badge,rating,rating_count,sales_count,sort_order,created_at,updated_at'
 
 export const catalogue = {
   async categories(): Promise<Category[]> {
-    return unwrap(
-      sb().from('categories').select('*').eq('is_active', true).order('sort_order'),
-    ) as Promise<Category[]>
+    if (activeCategoriesCache) return activeCategoriesCache
+    if (!activeCategoriesRequest) {
+      activeCategoriesRequest = (async () => {
+        const rows = await unwrap(
+          sb().from('categories').select('*').eq('is_active', true).order('sort_order'),
+        ) as Category[]
+        activeCategoriesCache = rows
+        return rows
+      })().finally(() => { activeCategoriesRequest = null })
+    }
+    return activeCategoriesRequest
   },
 
   async products(query: {
@@ -184,13 +197,10 @@ export const catalogue = {
 
     if (query.categoryId) builder = builder.eq('category_id', query.categoryId)
     if (query.categorySlug) {
-      const { data: cat } = await sb()
-        .from('categories')
-        .select('id')
-        .eq('slug', query.categorySlug)
-        .maybeSingle()
-      if (!cat) return { rows: [], total: 0, page, perPage }
-      builder = builder.eq('category_id', cat.id)
+      const categories = await catalogue.categories()
+      const category = categories.find((item) => item.slug === query.categorySlug)
+      if (!category) return { rows: [], total: 0, page, perPage }
+      builder = builder.eq('category_id', category.id)
     }
     if (query.featuredOnly) builder = builder.eq('is_featured', true)
     if (query.availability && query.availability !== 'all') {
