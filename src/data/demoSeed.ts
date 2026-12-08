@@ -151,7 +151,7 @@ export const demoProducts: Product[] = seeds.map((s, i) => ({
   brand: s[3],
   short_description: s[4],
   description: `${s[4]}\n\nDelivered as a genuine premium plan — never a cracked or trial workaround. ${s[1]} is activated by our team after your payment is verified, usually ${s[14].toLowerCase()}. You will receive the access details by email and inside your NEXORA dashboard, with a 30-day replacement warranty on every order.`,
-  image_url: null,
+  image_url: `/products/${s[2]}.svg`,
   gallery: [],
   duration: s[5],
   original_price: s[6],
