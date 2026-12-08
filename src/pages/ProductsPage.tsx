@@ -49,17 +49,6 @@ export default function ProductsPage() {
 
   useEffect(() => setSearchInput(search), [search])
 
-  // Keep the URL, result count and product grid in sync while typing.
-  // A short debounce avoids firing a database query for every keystroke.
-  useEffect(() => {
-    const normalized = searchInput.trim()
-    if (normalized === search) return
-    const timer = window.setTimeout(() => {
-      updateParams({ q: normalized || null })
-    }, 320)
-    return () => window.clearTimeout(timer)
-  }, [searchInput, search, updateParams])
-
   const updateParams = useCallback(
     (patch: Record<string, string | null>) => {
       const next = new URLSearchParams(searchParams)
@@ -72,6 +61,18 @@ export default function ProductsPage() {
     },
     [searchParams, setSearchParams],
   )
+
+
+  // Keep the URL, result count and product grid in sync while typing.
+  // A short debounce avoids firing a database query for every keystroke.
+  useEffect(() => {
+    const normalized = searchInput.trim()
+    if (normalized === search) return
+    const timer = window.setTimeout(() => {
+      updateParams({ q: normalized || null })
+    }, 320)
+    return () => window.clearTimeout(timer)
+  }, [searchInput, search, updateParams])
 
   const query = useMemo(
     () => ({
