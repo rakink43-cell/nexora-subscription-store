@@ -367,6 +367,8 @@ export interface ProductQuery {
   featuredOnly?: boolean
   page?: number
   perPage?: number
+  /** Skip exact-count work for compact homepage rails that only need rows. */
+  includeTotal?: boolean
 }
 
 export interface Paged<T> {
