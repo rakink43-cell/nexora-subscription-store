@@ -79,6 +79,10 @@ export async function initDataSource(): Promise<DataSource> {
   return schemaState === 'ready' ? 'live' : 'setup'
 }
 
+// Start the schema probe as soon as this module loads, without blocking the UI.
+// Every data operation waits for this single shared promise before choosing a backend.
+const dataSourceReady = initDataSource()
+
 /**
  * Reads may safely fall back to demo data; writes may not.
  *
@@ -107,56 +111,77 @@ const demo = demoBackend
 export const api = {
   /* ---- read-only storefront data: falls back so the UI stays explorable ---- */
   catalogue: {
-    settings: () => readBackend().catalogue.settings(),
-    categories: () => readBackend().catalogue.categories(),
-    products: (q: Parameters<typeof demo.catalogue.products>[0]) =>
-      readBackend().catalogue.products(q),
-    productBySlug: (slug: string) => readBackend().catalogue.productBySlug(slug),
-    related: (p: Parameters<typeof demo.catalogue.related>[0], limit?: number) =>
-      readBackend().catalogue.related(p, limit),
-    paymentMethods: () => readBackend().catalogue.paymentMethods(),
-    faqs: () => readBackend().catalogue.faqs(),
-    promotions: () => readBackend().catalogue.promotions(),
-    reviews: () => readBackend().catalogue.reviews(),
+    settings: async () => { await dataSourceReady; return readBackend().catalogue.settings() },
+    categories: async () => { await dataSourceReady; return readBackend().catalogue.categories() },
+    products: async (q: Parameters<typeof demo.catalogue.products>[0]) => {
+      await dataSourceReady
+      return readBackend().catalogue.products(q)
+    },
+    productBySlug: async (slug: string) => { await dataSourceReady; return readBackend().catalogue.productBySlug(slug) },
+    related: async (p: Parameters<typeof demo.catalogue.related>[0], limit?: number) => {
+      await dataSourceReady
+      return readBackend().catalogue.related(p, limit)
+    },
+    paymentMethods: async () => { await dataSourceReady; return readBackend().catalogue.paymentMethods() },
+    faqs: async () => { await dataSourceReady; return readBackend().catalogue.faqs() },
+    promotions: async () => { await dataSourceReady; return readBackend().catalogue.promotions() },
+    reviews: async () => { await dataSourceReady; return readBackend().catalogue.reviews() },
   },
 
   /* ---- authentication: in setup mode use the demo accounts so the UI is
           testable, but say so loudly (see getDataSource()) ------------- */
   auth: new Proxy({} as typeof demo.auth, {
     get(_t, prop: string) {
-      return (readBackend().auth as unknown as Record<string, unknown>)[prop]
+      const method = (readBackend().auth as unknown as Record<string, unknown>)[prop]
+      if (typeof method !== 'function') return method
+      return async (...args: unknown[]) => {
+        await dataSourceReady
+        const resolved = (readBackend().auth as unknown as Record<string, unknown>)[prop]
+        return (resolved as (...values: unknown[]) => unknown)(...args)
+      }
     },
   }),
 
   /* ---- money paths: never fabricated while in setup mode ---- */
   orders: new Proxy({} as typeof demo.orders, {
     get(_t, prop: string) {
-      if (prop === 'get' || prop === 'mine' || prop === 'offerStatus') {
-        // read-only lookups may fall back (demo orders live in this browser)
-        return (readBackend().orders as unknown as Record<string, unknown>)[prop]
+      return async (...args: unknown[]) => {
+        await dataSourceReady
+        const backend = prop === 'get' || prop === 'mine' || prop === 'offerStatus' ? readBackend() : writeBackend()
+        const method = (backend.orders as unknown as Record<string, unknown>)[prop]
+        return (method as (...values: unknown[]) => unknown)(...args)
       }
-      const backend = writeBackend()
-      return (backend.orders as unknown as Record<string, unknown>)[prop]
     },
   }),
 
   coupons: new Proxy({} as typeof demo.coupons, {
     get(_t, prop: string) {
-      return (readBackend().coupons as unknown as Record<string, unknown>)[prop]
+      return async (...args: unknown[]) => {
+        await dataSourceReady
+        const method = (readBackend().coupons as unknown as Record<string, unknown>)[prop]
+        return (method as (...values: unknown[]) => unknown)(...args)
+      }
     },
   }),
 
   support: new Proxy({} as typeof demo.support, {
     get(_t, prop: string) {
-      if (prop === 'mine') return (readBackend().support as unknown as Record<string, unknown>)[prop]
-      return (writeBackend().support as unknown as Record<string, unknown>)[prop]
+      return async (...args: unknown[]) => {
+        await dataSourceReady
+        const backend = prop === 'mine' ? readBackend() : writeBackend()
+        const method = (backend.support as unknown as Record<string, unknown>)[prop]
+        return (method as (...values: unknown[]) => unknown)(...args)
+      }
     },
   }),
 
   admin: new Proxy({} as typeof demo.admin, {
     get(_t, prop: string) {
-      const backend = writeBackend()
-      return (backend.admin as unknown as Record<string, unknown>)[prop]
+      return async (...args: unknown[]) => {
+        await dataSourceReady
+        const method = (writeBackend().admin as unknown as Record<string, unknown>)[prop]
+        return (method as (...values: unknown[]) => unknown)(...args)
+      }
     },
   }),
 }
