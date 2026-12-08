@@ -48,7 +48,7 @@ export function useProductRail(params: ProductQuery) {
     let active = true
     setLoading(true)
     api.catalogue
-      .products(params)
+      .products({ ...params, includeTotal: false })
       .then((r) => {
         if (active) setRows(r.rows)
       })
